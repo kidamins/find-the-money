@@ -36,10 +36,19 @@ h3{margin:12px 0 4px;font-size:.95rem}
 details{margin:6px 0}details>summary{cursor:pointer;padding:4px 0}
 .di{width:88px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
 .x{border:0;background:none;color:var(--mute);font-size:1.1rem;cursor:pointer}
+body>.card>:first-child{cursor:pointer}
+body>.card>b:first-child{display:block}
+body>.card>b:first-child::after{content:"▾";float:right;color:var(--mute)}
+body>.card.col>b:first-child::after{content:"▸"}
+body>.card.col>*:not(:first-child){display:none!important}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.bar button{padding:6px 10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-size:.85rem;cursor:pointer}
+.scroll{resize:vertical}
 </style>
 </head>
 <body>
 <h1>🧾 ใส่รหัสบัญชี รายรับ–รายจ่าย</h1>
+<div class="bar"><button onclick="foldAll(true)">▸ พับทั้งหมด</button><button onclick="foldAll(false)">▾ ขยายทั้งหมด</button><span class="sm">ความกว้าง:</span><button onclick="setW('n')">ปกติ</button><button onclick="setW('w')">กว้าง</button><button onclick="setW('f')">เต็มจอ</button></div>
 
 <div class="card">
   <b>1) วางข้อมูลจากบันทึกประจำวัน</b>
@@ -107,6 +116,14 @@ details{margin:6px 0}details>summary{cursor:pointer;padding:4px 0}
   <textarea id="out" readonly style="display:none"></textarea>
   <button class="btn alt" id="co" onclick="cp($('out').value,'m2')">คัดลอกทั้งเดือน (ทุกวัน)</button>
   <div class="sm" id="m2"></div>
+</div>
+
+<div class="card" id="pc">
+  <b>📋 รายงานรายจ่ายแต่ละรหัส (ตั้งแต่ต้นจนถึงปัจจุบัน)</b>
+  <div class="sm" style="margin:4px 0 6px">รวมทุกเดือนที่ปิดแล้วและข้อมูลที่เปิดอยู่ตอนนี้ แยกตามรหัสรายจ่าย พร้อมยอดรวมแต่ละเดือน</div>
+  <button class="btn" onclick="makeRep()">สร้างรายงาน</button>
+  <button class="btn alt" onclick="cp(RT,'m4')">คัดลอกรายงานทั้งหมด</button>
+  <div class="sm" id="m4"></div><div id="rp"></div>
 </div>
 
 <div class="card" id="vc">
@@ -206,15 +223,15 @@ $("sm").innerHTML=`<div class="sm">เดือนนี้: ${per||"-"} · ส�
 const FE=carry.fe||{},mx={};FUNDS.forEach(f=>mx[f[0]]=0);let un=0;
 rows.forEach(r=>{if(r.k=="out"){const f=fundOf(r);if(f)mx[f]+=r.a;else un+=r.a}});
 const unc=cOut-FUNDS.reduce((s,f)=>s+(FE[f[0]]||0)+mx[f[0]],0);
-$("sm").innerHTML+=`<h3>คงเหลือแต่ละประเภทเงิน (รายรับ − รายจ่ายที่ตัด)</h3><div class="row r3 hd"><span></span><span>เดือนนี้</span><span>สะสม</span></div>${FUNDS.map(f=>`<div class="row r3"><span><b>${f[0]}</b> ${esc(f[1])}</span><span>${fmt(S[f[0]]-mx[f[0]])}</span><span>${fmt((C[f[0]]||0)+S[f[0]]-(FE[f[0]]||0)-mx[f[0]])}</span></div>`).join("")}<div class="row r3"><span class="sm">รายจ่ายที่ยังไม่ได้ตัดประเภทเงิน</span><span>${fmt(un)}</span><span>${fmt(unc)}</span></div>`;
+$("sm").innerHTML+=`<h3>คงเหลือแต่ละประเภทเงิน</h3><div class="sm">คงเหลือ = ยกมาจากเดือนก่อน + รับเดือนนี้ − จ่ายเดือนนี้ (เฉพาะรายจ่ายที่ตัดจากประเภทเงินนั้น)</div>${FUNDS.map(f=>{const k=f[0],o=(C[k]||0)-(FE[k]||0),b=o+S[k]-mx[k],ex=rows.filter(r=>r.k=="out"&&fundOf(r)==k);return `<div class="card" style="margin:8px 0;padding:10px"><b>${k} ${esc(f[1])}</b><div class="row"><span>ยกมาจากเดือนก่อน</span><span>${fmt(o)}</span></div><div class="row"><span>+ รับเดือนนี้</span><span>${fmt(S[k])}</span></div><div class="row"><span>− จ่ายเดือนนี้</span><span>${fmt(mx[k])}</span></div><div class="row t"><span>= คงเหลือ (ยกไป)</span><span class="${b<0?"bad":"ok"}">${fmt(b)}</span></div>${b<0?`<div class="bad sm">⚠️ ติดลบ: รายจ่ายมากกว่ารายรับของประเภทนี้ ${fmt(-b)} บาท</div>`:""}${ex.length?`<details><summary class="sm">รายการจ่ายที่ตัดเดือนนี้ (${ex.length})</summary>${ex.map(r=>`<div class="row"><span>${esc(r.d)} ${esc(r.desc)}</span><span>${fmt(r.a)}</span></div>`).join("")}</details>`:""}</div>`}).join("")}<div class="row"><span class="sm">รายจ่ายที่ยังไม่ได้ตัดประเภทเงิน (เดือนนี้ / สะสม)</span><span>${fmt(un)} / ${fmt(unc)}</span></div>`;
 const T=[["ช่วงวันที่ (เดือนนี้)",per,"",""],["ช่วงวันที่ (สะสม)",cper,"",""],["รหัส","รายการ","เดือนนี้","สะสม"]];
 const tr=c=>[c[0],c[1],S[c[0]],(C[c[0]]||0)+S[c[0]]];
-IN.forEach(c=>T.push(tr(c)));T.push(["","รวมรายรับ",ti,cIn]);OUT.forEach(c=>T.push(tr(c)));T.push(["","รวมรายจ่าย",to,cOut],["","คงเหลือ (สะสม)",ti-to,bal]);FUNDS.forEach(f=>T.push(["F"+f[0],"คงเหลือ "+f[1],S[f[0]]-mx[f[0]],(C[f[0]]||0)+S[f[0]]-(FE[f[0]]||0)-mx[f[0]]]));
+IN.forEach(c=>T.push(tr(c)));T.push(["","รวมรายรับ",ti,cIn]);OUT.forEach(c=>T.push(tr(c)));T.push(["","รวมรายจ่าย",to,cOut],["","คงเหลือ (สะสม)",ti-to,bal]);T.push(["","ประเภทเงิน","ยกมา","รับเดือนนี้","จ่ายเดือนนี้","คงเหลือ (ยกไป)"]);FUNDS.forEach(f=>{const k=f[0],o=(C[k]||0)-(FE[k]||0);T.push(["F"+k,f[1],o,S[k],mx[k],o+S[k]-mx[k]])});
 sumTxt=T.map(r=>r.join("\t")).join("\n");
 days();showChk();$("cs").disabled=$("co").disabled=!!bad}
 let ST=null;
 const LS={async list(){try{return JSON.parse(localStorage.getItem("incomeCoder_sets")||"[]")}catch(e){return[]}},
-async save(o){const a=await this.list();a.push({id:"s"+Date.now(),...o});try{localStorage.setItem("incomeCoder_sets",JSON.stringify(a))}catch(e){}},
+async save(o){const a=await this.list();const id="s"+Date.now();a.push({id,...o});try{localStorage.setItem("incomeCoder_sets",JSON.stringify(a))}catch(e){}return id},
 async put(id,o){const a=(await this.list()).filter(x=>x.id!==id);a.push({id,...o});try{localStorage.setItem("incomeCoder_sets",JSON.stringify(a))}catch(e){}},
 async del(id){const a=(await this.list()).filter(x=>x.id!==id);try{localStorage.setItem("incomeCoder_sets",JSON.stringify(a))}catch(e){}}};
 async function initST(){
@@ -222,7 +239,7 @@ try{if(window.claude){const db=await claude.use("db"),u=await claude.use("user")
 if(db&&u){const id=await u.id();if(id){const col=db.collection("data/users/"+id);
 ST={note:"เก็บในบัญชีของคุณครู เปิดจากทุกเครื่องที่ล็อกอินได้",
 async list(){const s=await col.get();return s.docs.map(d=>({id:d.id,...d.data()}))},
-async save(o){await col.doc("s"+Date.now()).set(o)},
+async save(o){const id="s"+Date.now();await col.doc(id).set(o);return id},
 async put(id,o){await col.doc(id).set(o)},
 async del(id){await col.doc(id).delete()}}}}}}catch(e){}
 if(!ST)ST=Object.assign({note:"เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น (ถ้าล้างประวัติจะหาย)"},LS);
@@ -231,7 +248,48 @@ async function saveSet(){
 if(!rows.length){$("vm").textContent="ยังไม่มีข้อมูลให้บันทึก";return}
 const n=$("sn").value.trim()||("ชุด "+new Date().toLocaleDateString("th-TH"));
 try{await ST.save({name:n,at:Date.now(),op:$("op").value,ac:$("ac").value,rows:rows});$("vm").textContent="บันทึกแล้ว";$("sn").value="";showSets()}catch(e){$("vm").textContent="บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"}}
+const isClosed=s=>s.closed||/^เดือน /.test(s.name||"");
+function calcDelta(rs){const c={},fe={};rs.forEach(r=>{c[r.code]=(c[r.code]||0)+r.a;const f=fundOf(r);if(f)fe[f]=(fe[f]||0)+r.a});return{c,fe}}
+function addDelta(d,s){carry.fe=carry.fe||{};const rd=x=>Math.round(x*100)/100;for(const k in d.c)carry.c[k]=rd((carry.c[k]||0)+s*d.c[k]);for(const k in d.fe)carry.fe[k]=rd((carry.fe[k]||0)+s*d.fe[k])}
+async function undoClose(s,load){addDelta(s.delta||calcDelta(s.rows||[]),-1);await saveCarry();try{await ST.del(s.id)}catch(e){}
+if(load){rows=JSON.parse(JSON.stringify(s.rows||[]));$("op").value=s.op||"";$("ac").value=s.ac||"";hist=[];render()}
+renderCarry();upd();showSets()}
+async function reopenMonth(id){const s=(await ST.list()).find(x=>x.id===id);if(!s)return;
+if(rows.length&&!confirm("ข้อมูลที่เปิดอยู่ตอนนี้จะถูกแทนที่ด้วยข้อมูลของ “"+s.name+"” ใช่ไหม?"))return;
+if(!s.closed&&!confirm("ชุดนี้ปิดด้วยระบบรุ่นเก่า ระบบจะหักยอดตามรายการในชุดนี้ออกจากยอดสะสม\nถ้าชุดนี้ไม่เคยถูกปิดเดือน อย่ากด OK"))return;
+await undoClose(s,true);$("vm").textContent="เปิด “"+s.name+"” เพื่อแก้ไขแล้ว (หักยอดเดือนนี้ออกจากยอดสะสมแล้ว) แก้เสร็จกด “ปิดเดือนนี้” ใหม่"}
+async function deleteMonth(id){const s=(await ST.list()).find(x=>x.id===id);if(!s)return;
+if(!confirm("ลบ “"+s.name+"” และหักยอดของเดือนนี้ออกจากยอดสะสม?"))return;
+if(!s.closed&&!confirm("ชุดนี้ปิดด้วยระบบรุ่นเก่า ยืนยันอีกครั้งว่าเป็นเดือนที่เคยปิดแล้ว"))return;
+await undoClose(s,false)}
+let RT="";
+async function makeRep(){
+let L=[];try{L=await ST.list()}catch(e){}
+const M=L.filter(s=>s.id!=="carry"&&s.id!=="fundmap"&&isClosed(s)).sort((a,b)=>(a.at||0)-(b.at||0)).map(s=>({n:(s.name||"").replace(/^เดือน\s*/,""),rows:s.rows||[]}));
+if(rows.length)M.push({n:"เดือนปัจจุบัน (ยังไม่ปิด)",rows});
+const by={};
+M.forEach(m=>m.rows.forEach(r=>{if(r.k!=="out")return;const c=r.code||"—";const g=by[c]=by[c]||{};(g[m.n]=g[m.n]||[]).push(r)}));
+const cn=c=>(OUT.find(o=>o[0]==c)||[c,"(ไม่มีรหัส)"])[1],fn=f=>(FUNDS.find(x=>x[0]==f)||[0,""])[1];
+let h="",gt=0;const t=[["รหัส","ชื่อรหัส","เดือน","วันที่","เลขที่","รายการ","ตัดจาก","จำนวนเงิน"]];
+const mt=M.map(m=>[m.n,m.rows.filter(r=>r.k==="out").reduce((a,r)=>a+r.a,0)]);
+Object.keys(by).sort().forEach(c=>{let tot=0,n=0,inner="";
+M.forEach(m=>{const g=by[c][m.n];if(!g)return;const s=g.reduce((a,r)=>a+r.a,0);tot+=s;n+=g.length;
+inner+=`<div class="row t"><span>${esc(m.n)}</span><span>${fmt(s)}</span></div>`+g.map(r=>`<div class="row"><span>${esc(r.d)} ${esc(r.doc)} ${esc(r.desc)} <span class="sm">${esc(fn(fundOf(r)))}</span></span><span>${fmt(r.a)}</span></div>`).join("");
+g.forEach(r=>t.push([c,cn(c),m.n,r.d,r.doc,r.desc,fn(fundOf(r)),r.a]))});
+gt+=tot;h+=`<details><summary><b>${c}</b> ${esc(cn(c))} · รวม ${fmt(tot)} (${n} รายการ)</summary>${inner}</details>`});
+RT=t.map(r=>r.join("\t")).join("\n");
+$("rp").innerHTML=h?`<h3>รวมรายจ่ายแต่ละเดือน</h3>${mt.map(x=>`<div class="row"><span>${esc(x[0])}</span><span>${fmt(x[1])}</span></div>`).join("")}<h3>แยกตามรหัส</h3>${h}<div class="row t"><span>รวมรายจ่ายทุกรหัสตั้งแต่ต้น</span><span>${fmt(gt)}</span></div>`:'<div class="sm">ยังไม่มีรายการจ่าย</div>'}
 async function showSets(){
+let L=[];try{L=await ST.list()}catch(e){$("vm").textContent="โหลดรายการที่บันทึกไม่ได้"}
+L=L.filter(s=>s.id!=="carry"&&s.id!=="fundmap").sort((a,b)=>(a.at||0)-(b.at||0));
+const bt=(t,f)=>`<button class="btn alt" style="width:auto;padding:6px 10px;margin:0" onclick="${f}">${t}</button>`;
+const tot=rs=>[rs.filter(r=>r.k==="in").reduce((a,r)=>a+r.a,0),rs.filter(r=>r.k==="out").reduce((a,r)=>a+r.a,0)];
+const row=(s,b)=>{const t=tot(s.rows||[]);return `<div class="row"><span><b>${esc(s.name||"")}</b><br><span class="sm">${new Date(s.at||0).toLocaleString("th-TH")} · ${(s.rows||[]).length} รายการ · รับ ${fmt(t[0])} · จ่าย ${fmt(t[1])}</span></span><span>${b}</span></div>`};
+const C1=L.filter(isClosed),O1=L.filter(s=>!isClosed(s));
+const sIn=C1.reduce((a,s)=>a+tot(s.rows||[])[0],0),sOut=C1.reduce((a,s)=>a+tot(s.rows||[])[1],0);
+const cIn=IN.reduce((a,c)=>a+(carry.c[c[0]]||0),0),cOut=OUT.reduce((a,c)=>a+(carry.c[c[0]]||0),0);
+$("sl").innerHTML=`<h3>📅 เดือนที่ปิดแล้ว (${C1.length})</h3><div class="sm">ยอดสะสมรับ ${fmt(cIn)} = เดือนที่ปิดในระบบ ${fmt(sIn)} + ยอดตั้งต้นที่วางเอง ${fmt(cIn-sIn)}<br>ยอดสะสมจ่าย ${fmt(cOut)} = เดือนที่ปิดในระบบ ${fmt(sOut)} + ยอดตั้งต้นที่วางเอง ${fmt(cOut-sOut)}<br>ถ้ายอดตั้งต้นสูงผิดปกติ แปลว่าอาจมียอดซ้ำ ให้วางสรุปที่ถูกต้องในช่อง “ยอดสะสมจากเดือนก่อน”<br>หากต้องแก้เดือนที่ปิดแล้ว ให้กด “เปิดแก้ไข” ระบบจะหักยอดเดือนนั้นออกจากยอดสะสมก่อน แล้วค่อยปิดใหม่หลังแก้</div>`+(C1.map(s=>row(s,bt("เปิดแก้ไข",`reopenMonth('${s.id}')`)+" "+bt("ลบเดือน",`deleteMonth('${s.id}')`))).join("")||'<div class="sm">ยังไม่มี</div>')+`<h3>💾 ชุดที่บันทึกไว้ (${O1.length})</h3>`+(O1.map(s=>row(s,bt("เปิด",`loadSet('${s.id}')`)+" "+bt("เพิ่มต่อ",`loadSet('${s.id}',1)`)+" "+bt("ลบ",`delSet('${s.id}')`))).join("")||'<div class="sm">ยังไม่มีชุดที่บันทึก</div>')}
+async function showSetsOld(){
 let L=[];try{L=await ST.list()}catch(e){$("vm").textContent="โหลดรายการที่บันทึกไม่ได้"}
 L=L.filter(s=>s.id!=="carry"&&s.id!=="fundmap");L.sort((a,b)=>(b.at||0)-(a.at||0));
 $("sl").innerHTML=L.map(s=>`<div class="row"><span><b>${esc(s.name||"")}</b><br><span class="sm">${new Date(s.at||0).toLocaleString("th-TH")} · ${(s.rows||[]).length} รายการ</span></span><span><button class="btn alt" style="width:auto;padding:6px 10px;margin:0" onclick="loadSet('${s.id}')">เปิด</button> <button class="btn alt" style="width:auto;padding:6px 10px;margin:0" onclick="loadSet('${s.id}',1)">เพิ่มต่อ</button> <button class="btn alt" style="width:auto;padding:6px 10px;margin:0" onclick="delSet('${s.id}')">ลบ</button></span></div>`).join("")||'<div class="sm">ยังไม่มีชุดที่บันทึก</div>'}
@@ -241,6 +299,13 @@ if(add){nr.forEach(n=>{if(n.doc&&rows.some(r=>r.k==n.k&&r.d==n.d&&r.doc==n.doc&&
 else{rows=nr;$("op").value=s.op||"";$("ac").value=s.ac||""}
 render();$("vm").textContent="เปิดชุด “"+(s.name||"")+"” แล้ว"+(add?" (เพิ่มต่อ"+(dup?" ข้ามซ้ำ "+dup:"")+")":"")}
 async function delSet(id){if(!confirm("ลบชุดนี้?"))return;try{await ST.del(id)}catch(e){}showSets()}
+(function(){const cards=[...document.querySelectorAll("body>.card")];let st={};try{st=JSON.parse(localStorage.getItem("incomeCoder_ui")||"{}")}catch(e){}
+const sv=()=>{const o={};cards.forEach(c=>{if(c.classList.contains("col"))o[c.dataset.u]=1});try{localStorage.setItem("incomeCoder_ui",JSON.stringify(o))}catch(e){}};
+cards.forEach((c,i)=>{c.dataset.u=c.id||("c"+i);if(st[c.dataset.u])c.classList.add("col");const b=c.firstElementChild;if(b)b.onclick=()=>{c.classList.toggle("col");sv()}});
+window.foldAll=v=>{cards.forEach(c=>c.classList.toggle("col",v));sv()};
+const W={n:"720px",w:"1100px",f:"100%"};
+window.setW=k=>{document.body.style.maxWidth=W[k]||W.n;try{localStorage.setItem("incomeCoder_w",k)}catch(e){}};
+let wd="n";try{wd=localStorage.getItem("incomeCoder_w")||"n"}catch(e){}setW(wd)})();
 initST();
 function applyOpen(){
 const n=$("on"),kf=window.key||(()=>0);
@@ -306,9 +371,12 @@ const nm=(prompt("ชื่อเดือนที่จะปิด (เช่
 if(!nm)return;
 const st=ds[0]?ds[0].d:nm,en=ds.length?ds[ds.length-1].d+(y?" "+y:""):nm;
 if(!confirm("ปิดเดือน "+nm+" แล้วเริ่มเดือนใหม่?\n(ระบบจะบันทึกรายการเดือนนี้ไว้ให้ก่อน และเก็บยอดไว้เป็นยอดสะสม)"))return;
-try{await ST.save({name:"เดือน "+nm,at:Date.now(),op:$("op").value,ac:$("ac").value,rows})}catch(e){}
-rows.forEach(r=>{carry.c[r.code]=(carry.c[r.code]||0)+r.a});
-carry.fe=carry.fe||{};rows.forEach(r=>{const f=fundOf(r);if(f)carry.fe[f]=(carry.fe[f]||0)+r.a});
+const L0=await ST.list().catch(()=>[]);const ds0=L0.find(s=>isClosed(s)&&s.name==="เดือน "+nm);
+if(ds0){if(!confirm("เดือน "+nm+" ปิดไปแล้ว\nกด OK = แทนที่ (หักยอดเดิมของเดือนนั้นออกก่อน แล้วปิดใหม่)\nกด Cancel = ยกเลิก"))return;addDelta(ds0.delta||calcDelta(ds0.rows||[]),-1);try{await ST.del(ds0.id)}catch(e){}}
+const dl=calcDelta(rows);
+try{await ST.save({name:"เดือน "+nm,at:Date.now(),op:$("op").value,ac:$("ac").value,rows,closed:true,delta:dl,period:[st,en]})}catch(e){}
+addDelta(dl,1);
+
 carry.start=carry.start||st;carry.end=en;
 await saveCarry();rows=[];opens=[];hist=[];$("ac").value="";$("on").textContent="";render();renderCarry();showSets()}
 function days(){
