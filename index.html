@@ -64,7 +64,7 @@ body>.card.col>*:not(:first-child){display:none!important}
   <textarea id="in" placeholder="วางที่นี่"></textarea>
   <button class="btn" onclick="go()">จัดรหัสบัญชีอัตโนมัติ</button>
   <button class="btn alt" onclick="$('in').value='';$('in').focus()">🗑️ ลบข้อความในช่องวาง</button>
-  <button class="btn alt" onclick="snap();rows=[];opens=[];$('op').value='';render();applyOpen()">ล้างทั้งหมด</button>
+  <button class="btn alt" onclick="snap();xfers=[];rows=[];opens=[];$('op').value='';render();applyOpen()">ล้างทั้งหมด</button>
   <button class="btn alt" onclick="undo()">↩️ ย้อนกลับ (การลบ/แก้ไขล่าสุด)</button>
   <div class="sm bad" id="gs"></div>
 </div>
@@ -118,12 +118,38 @@ body>.card.col>*:not(:first-child){display:none!important}
   <div class="sm" id="m2"></div>
 </div>
 
+<div class="card" id="xc">
+  <b>🔁 โอนเงินระหว่างประเภท</b>
+  <div class="sm" style="margin:4px 0 6px">บันทึกการโอนจากประเภทเงินหนึ่งไปอีกประเภทหนึ่ง ยอดคงเหลือของทั้งสองประเภทปรับให้ทันที (ไม่นับเป็นรายรับ–รายจ่าย) ตอนปิดเดือน รายการโอนจะรวมเข้ายอดสะสมให้</div>
+  <div class="f"><span>จาก</span><select id="xf"></select></div>
+  <div class="f"><span>ไปยัง</span><select id="xt"></select></div>
+  <input class="di" id="xa" type="number" inputmode="decimal" placeholder="จำนวนเงิน" style="width:100%;margin-bottom:6px">
+  <input class="di" id="xn" placeholder="วันที่ / หมายเหตุ เช่น 15 พ.ย. โอนเสริม 404" style="width:100%;margin-bottom:6px">
+  <button class="btn" onclick="addX()">+ เพิ่มรายการโอน</button>
+  <div class="sm" id="xm" style="margin-top:6px"></div>
+  <div id="xl"></div>
+</div>
+
 <div class="card" id="pc">
   <b>📋 รายงานรายจ่ายแต่ละรหัส (ตั้งแต่ต้นจนถึงปัจจุบัน)</b>
   <div class="sm" style="margin:4px 0 6px">รวมทุกเดือนที่ปิดแล้วและข้อมูลที่เปิดอยู่ตอนนี้ แยกตามรหัสรายจ่าย พร้อมยอดรวมแต่ละเดือน</div>
   <button class="btn" onclick="makeRep()">สร้างรายงาน</button>
   <button class="btn alt" onclick="cp(RT,'m4')">คัดลอกรายงานทั้งหมด</button>
   <div class="sm" id="m4"></div><div id="rp"></div>
+</div>
+
+<div class="card" id="gc">
+  <b>☁️ เชื่อม Google Sheet (ข้อมูลเดียวกันทุกเครื่อง)</b>
+  <div class="sm" id="gs" style="margin:4px 0 6px">ยังไม่ได้เชื่อม ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</div>
+  <details><summary class="sm">วิธีตั้งค่า (ทำครั้งเดียว) และกรอกข้อมูลเชื่อมต่อ</summary>
+  <div class="sm" style="margin:6px 0">1) สร้าง Google Sheet ใหม่ แล้วเปิด ส่วนขยาย ▸ Apps Script วางโค้ดจากไฟล์ Code.gs · 2) ตั้งรหัสลับที่บรรทัด KEY แล้วรันฟังก์ชัน setup · 3) ทำให้ใช้งานได้เป็น “เว็บแอป” (ดำเนินการในฐานะฉัน · ผู้มีสิทธิ์เข้าถึง: ทุกคน) · 4) นำ URL ของเว็บแอปและรหัสลับมากรอกด้านล่าง แล้วกด “เชื่อมต่อ” · เครื่องอื่นทำข้อ 4 ซ้ำด้วย URL และรหัสเดิม</div>
+  <input class="di" id="gu" placeholder="URL ของเว็บแอป (https://script.google.com/macros/s/.../exec)" style="width:100%;margin-bottom:6px">
+  <input class="di" id="gk" type="password" placeholder="รหัสลับ (ตรงกับ KEY ใน Code.gs)" style="width:100%;margin-bottom:6px">
+  <button class="btn" onclick="connectGAS()">เชื่อมต่อ</button>
+  <button class="btn alt" onclick="migrateGAS()">⬆️ ย้ายข้อมูลในเครื่องนี้ขึ้น Google Sheet</button>
+  <button class="btn alt" onclick="disconnectGAS()">ตัดการเชื่อมต่อ</button>
+  </details>
+  <button class="btn alt" onclick="refreshGAS()">⟳ ดึงข้อมูลล่าสุดจาก Google Sheet</button>
 </div>
 
 <div class="card" id="vc">
@@ -136,15 +162,16 @@ body>.card.col>*:not(:first-child){display:none!important}
 </div>
 
 <script>
+var GAS_DEFAULT={url:"",key:""}; // ใส่ url/key ที่นี่ได้ถ้าต้องการให้ทุกเครื่องเชื่อมอัตโนมัติ (ระวัง: ถ้า GitHub เป็นสาธารณะ ใครก็เห็นรหัส)
 const IN=[["401","ค่ากิจกรรมคณะสี",["คณะสี"]],["402","ค่าเสื้อกีฬา",["เสื้อกีฬา"]],["403","ค่าบำรุงสมาคม",["บำรุงสมาคม","สมาคม"]],["404","กิจกรรมส่งเสริมการศึกษา",["ส่งเสริมการศึกษา"]],["405","กิจกรรมชุมนุมและสาธารณประโยชน์",["ชุมนุม","สาธารณประโยชน์"]],["406","ค่าเบี้ยประกันภัย",["เบี้ยประกัน","ประกันภัย","ประกัน","อุบัติเหตุ"]],["407","รายได้จากการบริจาค",["บริจาค"]],["408","ดอกเบี้ยรับ",["ดอกเบี้ย"]]];
 const OUT=[["501","ค่าใช้จ่ายในการจัดกิจกรรมคณะสี",["วัสดุ","อุปกรณ์","จัดกิจกรรม","คณะสี"]],["502","ค่าเสื้อกีฬา",["เสื้อกีฬา","เสื้อพละ"]],["503","ค่าใช้จ่ายในการส่งเสริมการศึกษา",["พี่เลี้ยง","เด็กพิการ","สมทบ","ลูกจ้าง","ส่งเสริม"]],["504","ค่าใช้จ่ายในกิจกรรมชุมนุม",["ชุมนุม"]],["505","ค่าใช้จ่ายในกิจกรรมสาธารณประโยชน์",["สนับสนุน","สาธารณะ"]],["506","ค่าเบี้ยประกัน",["เบี้ยประกัน","ประกัน"]],["507","ค่าใช้จ่ายในการสร้างขวัญและกำลังใจ",["ทำบุญ","งานศพ","ใส่ซอง","ขวัญ","เช่ารถ","ค่าเช่า","เหมารถ","รถบัส"]],["508","ค่าใช้จ่ายในการประชุม",["ประชุม"]],["509","ค่าใช้จ่ายในการอบรม จัดงานและการศึกษาดูงาน",["อบรม","อมรม","จัดงาน","ศึกษาดูงาน","อาหาร"]],["510","ภาษีเงินได้",["ภาษี"]],["511","ค่าทำบัญชีและสอบบัญชี",["ทำบัญชี","สอบบัญชี","บัญชี"]],["512","(ยังไม่กำหนด)",[]]];
 const MO={"มค":"ม.ค.","กพ":"ก.พ.","มีค":"มี.ค.","เมย":"เม.ย.","พค":"พ.ค.","มิย":"มิ.ย.","กค":"ก.ค.","สค":"ส.ค.","กย":"ก.ย.","ตค":"ต.ค.","พย":"พ.ย.","ธค":"ธ.ค."};
 const MN=Object.fromEntries(Object.values(MO).map((m,i)=>[m,i+1]));
 const MA=["",...Object.keys(MO)];
 const FUNDS=[["401","กิจกรรมคณะสี"],["402","ค่าเสื้อคณะสี"],["403","ค่าบำรุงสมาคม"],["404","กิจกรรมส่งเสริมการศึกษา"],["405","ค่ากิจกรรมชุมนุมและสาธารณประโยชน์"]];
-let FM={"501":"401","502":"402","503":"404","504":"405","505":"405","507":"403","508":"403","511":"403"};
+let FM={"501":"401","502":"402","503":"404","504":"405","505":"405","507":"403","508":"403","509":"404","510":"403","511":"403"};
 const PRJ={"11":"403","12":"403","13":"403","21":"404","22":"404","23":"404","24":"402","25":"401","31":"404","32":"404","33":"404","41":"405","42":"405"};
-const FK=[["401",["กีฬาภายใน","อุปกรณ์การกีฬา","คณะสี"]],["402",["เสื้อกีฬา","เสื้อคณะสี"]],["403",["ประชุม","ผู้ปกครอง","ผู้ป่วย","อุบัติเหตุ","งานมงคล","อวมงคล","งานศพ","ทำบุญ","ตรวจสอบบัญชี","ทำบัญชี","ประชาสัมพันธ์"]],["404",["สื่อการเรียน","ห้องปฏิบัติการ","ครุภัณฑ์","แนะแนว","ศึกษาต่อ","เชิดชูเกียรติ","ประกวด","แข่งขัน","รางวัล","ทุนการศึกษา","ทุนดำรงชีพ","ค่าครองชีพ","ลูกจ้าง","พี่เลี้ยง","เด็กพิการ","วันเด็ก","วันสำคัญ"]],["405",["ผู้ประสบภัย","พัฒนาชุมชน","ผ้าป่า","พันธมิตร","สาธารณประโยชน์","ชุมนุม"]]];
+const FK=[["401",["กีฬาภายใน","อุปกรณ์การกีฬา","คณะสี"]],["402",["เสื้อกีฬา","เสื้อคณะสี"]],["403",["ประชุม","ผู้ปกครอง","ผู้ป่วย","อุบัติเหตุ","งานมงคล","อวมงคล","งานศพ","ทำบุญ","ตรวจสอบบัญชี","ทำบัญชี","ประชาสัมพันธ์"]],["404",["สื่อการเรียน","ห้องปฏิบัติการ","ครุภัณฑ์","แนะแนว","ศึกษาต่อ","เชิดชูเกียรติ","ประกวด","แข่งขัน","รางวัล","ทุนการศึกษา","ทุนดำรงชีพ","ค่าครองชีพ","ลูกจ้าง","พี่เลี้ยง","เด็กพิการ","วันเด็ก","วันสำคัญ","ทางด่วน","ผ่านทางพิเศษ","easypass","นำนักเรียน","รองเท้า","นักเรียนยากจน"]],["405",["ผู้ประสบภัย","พัฒนาชุมชน","ผ้าป่า","ทอดผ้าป่า","พันธมิตร","สาธารณประโยชน์","ชุมนุม"]]];
 const fundGuess=t=>{const m=t.match(/สม\s*(\d{2})/);if(m&&PRJ[m[1]])return PRJ[m[1]];const n=norm(t);let b="",bl=0;for(const f of FK)for(const k of f[1]){const q=norm(k);if(n.includes(q)&&q.length>bl){bl=q.length;b=f[0]}}return b};
 const fundOf=r=>r.k!="out"?"":(r.fx!==undefined?r.fx:(fundGuess(r.desc||"")||FM[r.code]||""));
 const $=id=>document.getElementById(id);
@@ -166,7 +193,7 @@ else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;r.push(c);R.push(r);r=
 else c+=ch}
 if(c!==""||r.length){r.push(c);R.push(r)}
 return R.filter(r=>r.some(x=>x.trim()))}
-let rows=[],sumTxt="",opens=[],carry={c:{},start:"",end:""};
+let xfers=[],rows=[],sumTxt="",opens=[],carry={c:{},start:"",end:""};
 const DOC=/^[\u0E00-\u0E7F]{1,4}\s*\d+(\/[\d-]+)?$/;
 const kind=()=>document.querySelector('input[name=k]:checked').value;
 function go(){
@@ -220,15 +247,15 @@ const cper=(carry.start||(ds[0]?ds[0].d:""))+" – "+(ds.length?ds[ds.length-1].
 const l3=c=>`<div class="row r3 ${S[c[0]]||C[c[0]]?"":"z"}"><span><b>${c[0]}</b> ${esc(c[1])}</span><span>${fmt(S[c[0]])}</span><span>${fmt((C[c[0]]||0)+S[c[0]])}</span></div>`;
 const tt=(a,b,c)=>`<div class="row r3 t"><span>${a}</span><span>${fmt(b)}</span><span>${fmt(c)}</span></div>`;
 $("sm").innerHTML=`<div class="sm">เดือนนี้: ${per||"-"} · สะสม: ${cper}</div><div class="row r3 hd"><span></span><span>เดือนนี้</span><span>สะสม</span></div><h3>รายรับ</h3>${IN.map(l3).join("")}${tt("รวมรายรับ",ti,cIn)}<h3>รายจ่าย</h3>${OUT.map(l3).join("")}${tt("รวมรายจ่าย",to,cOut)}${tt("คงเหลือ (สะสม)",ti-to,bal)}`;
-const FE=carry.fe||{},mx={};FUNDS.forEach(f=>mx[f[0]]=0);let un=0;
+const FE=carry.fe||{},mx={};FUNDS.forEach(f=>mx[f[0]]=0);let un=0;const tx=xnet();
 rows.forEach(r=>{if(r.k=="out"){const f=fundOf(r);if(f)mx[f]+=r.a;else un+=r.a}});
 const unc=cOut-FUNDS.reduce((s,f)=>s+(FE[f[0]]||0)+mx[f[0]],0);
-$("sm").innerHTML+=`<h3>คงเหลือแต่ละประเภทเงิน</h3><div class="sm">คงเหลือ = ยกมาจากเดือนก่อน + รับเดือนนี้ − จ่ายเดือนนี้ (เฉพาะรายจ่ายที่ตัดจากประเภทเงินนั้น)</div>${FUNDS.map(f=>{const k=f[0],o=(C[k]||0)-(FE[k]||0),b=o+S[k]-mx[k],ex=rows.filter(r=>r.k=="out"&&fundOf(r)==k);return `<div class="card" style="margin:8px 0;padding:10px"><b>${k} ${esc(f[1])}</b><div class="row"><span>ยกมาจากเดือนก่อน</span><span>${fmt(o)}</span></div><div class="row"><span>+ รับเดือนนี้</span><span>${fmt(S[k])}</span></div><div class="row"><span>− จ่ายเดือนนี้</span><span>${fmt(mx[k])}</span></div><div class="row t"><span>= คงเหลือ (ยกไป)</span><span class="${b<0?"bad":"ok"}">${fmt(b)}</span></div>${b<0?`<div class="bad sm">⚠️ ติดลบ: รายจ่ายมากกว่ารายรับของประเภทนี้ ${fmt(-b)} บาท</div>`:""}${ex.length?`<details><summary class="sm">รายการจ่ายที่ตัดเดือนนี้ (${ex.length})</summary>${ex.map(r=>`<div class="row"><span>${esc(r.d)} ${esc(r.desc)}</span><span>${fmt(r.a)}</span></div>`).join("")}</details>`:""}</div>`}).join("")}<div class="row"><span class="sm">รายจ่ายที่ยังไม่ได้ตัดประเภทเงิน (เดือนนี้ / สะสม)</span><span>${fmt(un)} / ${fmt(unc)}</span></div>`;
+$("sm").innerHTML+=`<h3>คงเหลือแต่ละประเภทเงิน</h3><div class="sm">คงเหลือ = ยกมาจากเดือนก่อน + รับเดือนนี้ − จ่ายเดือนนี้ (เฉพาะรายจ่ายที่ตัดจากประเภทเงินนั้น)</div>${FUNDS.map(f=>{const k=f[0],o=fOpen(k),b=o+S[k]-mx[k]+(tx[k]||0),ex=rows.filter(r=>r.k=="out"&&fundOf(r)==k);return `<div class="card" style="margin:8px 0;padding:10px"><b>${k} ${esc(f[1])}</b><div class="row"><span>ยกมาจากเดือนก่อน</span><span>${fmt(o)}</span></div><div class="row"><span>+ รับเดือนนี้</span><span>${fmt(S[k])}</span></div><div class="row"><span>− จ่ายเดือนนี้</span><span>${fmt(mx[k])}</span></div>${tx[k]?`<div class="row"><span>± โอนระหว่างประเภท</span><span>${fmt(tx[k])}</span></div>`:""}<div class="row t"><span>= คงเหลือ (ยกไป)</span><span class="${b<0?"bad":"ok"}">${fmt(b)}</span></div>${b<0?`<div class="bad sm">⚠️ ติดลบ: รายจ่ายมากกว่ารายรับของประเภทนี้ ${fmt(-b)} บาท</div>`:""}${ex.length?`<details><summary class="sm">รายการจ่ายที่ตัดเดือนนี้ (${ex.length})</summary>${ex.map(r=>`<div class="row"><span>${esc(r.d)} ${esc(r.desc)}</span><span>${fmt(r.a)}</span></div>`).join("")}</details>`:""}</div>`}).join("")}<div class="row"><span class="sm">รายจ่ายที่ยังไม่ได้ตัดประเภทเงิน (เดือนนี้ / สะสม)</span><span>${fmt(un)} / ${fmt(unc)}</span></div>`;
 const T=[["ช่วงวันที่ (เดือนนี้)",per,"",""],["ช่วงวันที่ (สะสม)",cper,"",""],["รหัส","รายการ","เดือนนี้","สะสม"]];
 const tr=c=>[c[0],c[1],S[c[0]],(C[c[0]]||0)+S[c[0]]];
-IN.forEach(c=>T.push(tr(c)));T.push(["","รวมรายรับ",ti,cIn]);OUT.forEach(c=>T.push(tr(c)));T.push(["","รวมรายจ่าย",to,cOut],["","คงเหลือ (สะสม)",ti-to,bal]);T.push(["","ประเภทเงิน","ยกมา","รับเดือนนี้","จ่ายเดือนนี้","คงเหลือ (ยกไป)"]);FUNDS.forEach(f=>{const k=f[0],o=(C[k]||0)-(FE[k]||0);T.push(["F"+k,f[1],o,S[k],mx[k],o+S[k]-mx[k]])});
+IN.forEach(c=>T.push(tr(c)));T.push(["","รวมรายรับ",ti,cIn]);OUT.forEach(c=>T.push(tr(c)));T.push(["","รวมรายจ่าย",to,cOut],["","คงเหลือ (สะสม)",ti-to,bal]);T.push(["","ประเภทเงิน","ยกมา","รับเดือนนี้","จ่ายเดือนนี้","โอนเดือนนี้","คงเหลือ (ยกไป)"]);FUNDS.forEach(f=>{const k=f[0],o=fOpen(k);T.push(["F"+k,f[1],o,S[k],mx[k],tx[k]||0,o+S[k]-mx[k]+(tx[k]||0)])});
 sumTxt=T.map(r=>r.join("\t")).join("\n");
-days();showChk();$("cs").disabled=$("co").disabled=!!bad}
+days();showChk();renderX();$("cs").disabled=$("co").disabled=!!bad}
 let ST=null;
 const LS={async list(){try{return JSON.parse(localStorage.getItem("incomeCoder_sets")||"[]")}catch(e){return[]}},
 async save(o){const a=await this.list();const id="s"+Date.now();a.push({id,...o});try{localStorage.setItem("incomeCoder_sets",JSON.stringify(a))}catch(e){}return id},
@@ -242,17 +269,18 @@ async list(){const s=await col.get();return s.docs.map(d=>({id:d.id,...d.data()}
 async save(o){const id="s"+Date.now();await col.doc(id).set(o);return id},
 async put(id,o){await col.doc(id).set(o)},
 async del(id){await col.doc(id).delete()}}}}}}catch(e){}
+if(!ST){const g=gasCfg();if(g){ST=mkGAS(g);const t=document.getElementById("gs");if(t)t.textContent="เชื่อมต่อ Google Sheet แล้ว ✓"}}
 if(!ST)ST=Object.assign({note:"เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น (ถ้าล้างประวัติจะหาย)"},LS);
 $("vs").textContent=ST.note;showSets();loadCarry()}
 async function saveSet(){
 if(!rows.length){$("vm").textContent="ยังไม่มีข้อมูลให้บันทึก";return}
 const n=$("sn").value.trim()||("ชุด "+new Date().toLocaleDateString("th-TH"));
-try{await ST.save({name:n,at:Date.now(),op:$("op").value,ac:$("ac").value,rows:rows});$("vm").textContent="บันทึกแล้ว";$("sn").value="";showSets()}catch(e){$("vm").textContent="บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"}}
+try{await ST.save({name:n,at:Date.now(),op:$("op").value,ac:$("ac").value,rows:rows,xfers:xfers});$("vm").textContent="บันทึกแล้ว";$("sn").value="";showSets()}catch(e){$("vm").textContent="บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"}}
 const isClosed=s=>s.closed||/^เดือน /.test(s.name||"");
-function calcDelta(rs){const c={},fe={};rs.forEach(r=>{c[r.code]=(c[r.code]||0)+r.a;const f=fundOf(r);if(f)fe[f]=(fe[f]||0)+r.a});return{c,fe}}
-function addDelta(d,s){carry.fe=carry.fe||{};const rd=x=>Math.round(x*100)/100;for(const k in d.c)carry.c[k]=rd((carry.c[k]||0)+s*d.c[k]);for(const k in d.fe)carry.fe[k]=rd((carry.fe[k]||0)+s*d.fe[k])}
-async function undoClose(s,load){addDelta(s.delta||calcDelta(s.rows||[]),-1);await saveCarry();try{await ST.del(s.id)}catch(e){}
-if(load){rows=JSON.parse(JSON.stringify(s.rows||[]));$("op").value=s.op||"";$("ac").value=s.ac||"";hist=[];render()}
+function calcDelta(rs,xs){const c={},fe={},xf={};rs.forEach(r=>{c[r.code]=(c[r.code]||0)+r.a;const f=fundOf(r);if(f)fe[f]=(fe[f]||0)+r.a});(xs||[]).forEach(x=>{xf[x.to]=(xf[x.to]||0)+x.a;xf[x.from]=(xf[x.from]||0)-x.a});return{c,fe,xf}}
+function addDelta(d,s){carry.fe=carry.fe||{};carry.xf=carry.xf||{};const rd=x=>Math.round(x*100)/100,dx=d.xf||{};for(const k in d.c)carry.c[k]=rd((carry.c[k]||0)+s*d.c[k]);for(const k in d.fe)carry.fe[k]=rd((carry.fe[k]||0)+s*d.fe[k]);for(const k in dx)carry.xf[k]=rd((carry.xf[k]||0)+s*dx[k]);if(carry.fb)FUNDS.forEach(f=>{const k=f[0];carry.fb[k]=rd((carry.fb[k]||0)+s*((d.c[k]||0)-(d.fe[k]||0)+(dx[k]||0)))})}
+async function undoClose(s,load){addDelta(s.delta||calcDelta(s.rows||[],s.xfers),-1);await saveCarry();try{await ST.del(s.id)}catch(e){}
+if(load){xfers=JSON.parse(JSON.stringify(s.xfers||[]));rows=JSON.parse(JSON.stringify(s.rows||[]));$("op").value=s.op||"";$("ac").value=s.ac||"";hist=[];render()}
 renderCarry();upd();showSets()}
 async function reopenMonth(id){const s=(await ST.list()).find(x=>x.id===id);if(!s)return;
 if(rows.length&&!confirm("ข้อมูลที่เปิดอยู่ตอนนี้จะถูกแทนที่ด้วยข้อมูลของ “"+s.name+"” ใช่ไหม?"))return;
@@ -295,8 +323,8 @@ L=L.filter(s=>s.id!=="carry"&&s.id!=="fundmap");L.sort((a,b)=>(b.at||0)-(a.at||0
 $("sl").innerHTML=L.map(s=>`<div class="row"><span><b>${esc(s.name||"")}</b><br><span class="sm">${new Date(s.at||0).toLocaleString("th-TH")} · ${(s.rows||[]).length} รายการ</span></span><span><button class="btn alt" style="width:auto;padding:6px 10px;margin:0" onclick="loadSet('${s.id}')">เปิด</button> <button class="btn alt" style="width:auto;padding:6px 10px;margin:0" onclick="loadSet('${s.id}',1)">เพิ่มต่อ</button> <button class="btn alt" style="width:auto;padding:6px 10px;margin:0" onclick="delSet('${s.id}')">ลบ</button></span></div>`).join("")||'<div class="sm">ยังไม่มีชุดที่บันทึก</div>'}
 async function loadSet(id,add){const s=(await ST.list()).find(x=>x.id===id);if(!s)return;
 const nr=JSON.parse(JSON.stringify(s.rows||[]));let dup=0;
-if(add){nr.forEach(n=>{if(n.doc&&rows.some(r=>r.k==n.k&&r.d==n.d&&r.doc==n.doc&&r.desc==n.desc&&r.a==n.a))dup++;else rows.push(n)});if(!$("op").value)$("op").value=s.op||""}
-else{rows=nr;$("op").value=s.op||"";$("ac").value=s.ac||""}
+if(add){xfers=xfers.concat(JSON.parse(JSON.stringify(s.xfers||[])));nr.forEach(n=>{if(n.doc&&rows.some(r=>r.k==n.k&&r.d==n.d&&r.doc==n.doc&&r.desc==n.desc&&r.a==n.a))dup++;else rows.push(n)});if(!$("op").value)$("op").value=s.op||""}
+else{rows=nr;xfers=JSON.parse(JSON.stringify(s.xfers||[]));$("op").value=s.op||"";$("ac").value=s.ac||""}
 render();$("vm").textContent="เปิดชุด “"+(s.name||"")+"” แล้ว"+(add?" (เพิ่มต่อ"+(dup?" ข้ามซ้ำ "+dup:"")+")":"")}
 async function delSet(id){if(!confirm("ลบชุดนี้?"))return;try{await ST.del(id)}catch(e){}showSets()}
 (function(){const cards=[...document.querySelectorAll("body>.card")];let st={};try{st=JSON.parse(localStorage.getItem("incomeCoder_ui")||"{}")}catch(e){}
@@ -306,6 +334,8 @@ window.foldAll=v=>{cards.forEach(c=>c.classList.toggle("col",v));sv()};
 const W={n:"720px",w:"1100px",f:"100%"};
 window.setW=k=>{document.body.style.maxWidth=W[k]||W.n;try{localStorage.setItem("incomeCoder_w",k)}catch(e){}};
 let wd="n";try{wd=localStorage.getItem("incomeCoder_w")||"n"}catch(e){}setW(wd)})();
+initX();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ST&&ST.gas)refreshGAS()});
 initST();
 function applyOpen(){
 const n=$("on"),kf=window.key||(()=>0);
@@ -339,6 +369,32 @@ function delRow(i){snap();rows.splice(i,1);render()}
 function setA(i,v){const a=parseFloat(String(v).replace(/[^\d.]/g,""));if(isNaN(a))return;snap();rows[i].a=a;render()}
 function setT(i,v){snap();const r=rows[i];r.desc=v.trim();const g=guess(r.desc,r.k=="in"?IN:OUT);if(g)r.code=g;render()}
 function delDay(n){const dk=window.dKeys[n],t=r=>(r.d||"ไม่ระบุวัน")===dk;const c=rows.filter(t).length;if(!confirm("ลบข้อมูลของ "+dk+" ทั้งหมด "+c+" รายการ?\n(กด “ย้อนกลับ” ได้ถ้าลบผิด)"))return;snap();rows=rows.filter(r=>!t(r));render();renderCarry()}
+function gasCfg(){try{const g=JSON.parse(localStorage.getItem("incomeCoder_gas")||"null");if(g&&g.url)return g}catch(e){}return GAS_DEFAULT.url?GAS_DEFAULT:null}
+function mkGAS(cfg){let cache=null;
+const call=async o=>{const r=await fetch(cfg.url,{method:"POST",body:JSON.stringify(Object.assign({key:cfg.key},o))});const j=await r.json();if(!j.ok)throw new Error(j.error||"ผิดพลาด");return j};
+return{note:"เก็บใน Google Sheet ของคุณครู (ซิงก์ทุกเครื่องที่ตั้งค่าไว้)",gas:1,
+async list(){if(!cache)cache=(await call({action:"list"})).docs;return JSON.parse(JSON.stringify(cache))},
+async save(o){const id="s"+Date.now();await this.put(id,o);return id},
+async put(id,o){await call({action:"put",id,data:o});cache=null},
+async del(id){await call({action:"del",id});cache=null},
+refresh(){cache=null}}}
+async function connectGAS(){const url=$("gu").value.trim(),key=$("gk").value;if(!url){$("gs").textContent="ใส่ URL ก่อน";return}
+try{const t=mkGAS({url,key});await t.list();try{localStorage.setItem("incomeCoder_gas",JSON.stringify({url,key}))}catch(e){}ST=t;$("vs").textContent=ST.note;$("gs").textContent="เชื่อมต่อแล้ว ✓ ข้อมูลทุกเครื่องที่ตั้งค่าไว้จะตรงกัน";$("gk").value="";await loadCarry();showSets()}
+catch(e){$("gs").textContent="เชื่อมต่อไม่สำเร็จ: "+(e.message||e)+" (ตรวจ URL รหัสลับ และสิทธิ์ ‘ทุกคน’ ของเว็บแอป)"}}
+async function migrateGAS(){if(!ST||!ST.gas){$("gs").textContent="เชื่อมต่อก่อน";return}
+const loc=await LS.list();if(!loc.length){$("gs").textContent="ไม่มีข้อมูลในเครื่องนี้ให้ย้าย";return}
+if(!confirm("อัปโหลดข้อมูลในเครื่องนี้ "+loc.length+" รายการขึ้น Google Sheet?\n(ถ้ามียอดสะสมหรือการตั้งค่าอยู่แล้วใน Google Sheet จะถูกทับ)"))return;
+try{for(const d of loc){const o=Object.assign({},d);delete o.id;await ST.put(d.id,o)}$("gs").textContent="ย้ายข้อมูลแล้ว "+loc.length+" รายการ ✓";await loadCarry();showSets()}catch(e){$("gs").textContent="ย้ายไม่สำเร็จ: "+(e.message||e)}}
+async function refreshGAS(){if(ST&&ST.gas){ST.refresh();$("gs").textContent="กำลังดึงข้อมูล...";try{await loadCarry();await showSets();$("gs").textContent="ข้อมูลล่าสุดแล้ว ✓"}catch(e){$("gs").textContent="ดึงข้อมูลไม่สำเร็จ"}}else $("gs").textContent="ยังไม่ได้เชื่อม Google Sheet"}
+function disconnectGAS(){try{localStorage.removeItem("incomeCoder_gas")}catch(e){}ST=Object.assign({note:"เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น (ถ้าล้างประวัติจะหาย)"},LS);$("vs").textContent=ST.note;$("gs").textContent="ตัดการเชื่อมต่อแล้ว (ใช้ข้อมูลในเครื่องนี้)";loadCarry();showSets()}
+function xnet(){const t={};xfers.forEach(x=>{t[x.to]=(t[x.to]||0)+x.a;t[x.from]=(t[x.from]||0)-x.a});return t}
+function fOpen(k){const C=carry.c,FE=carry.fe||{};return(carry.fb&&carry.fb[k]!==undefined)?carry.fb[k]:(C[k]||0)-(FE[k]||0)+((carry.xf||{})[k]||0)}
+function initX(){const o=FUNDS.map(f=>`<option value="${f[0]}">${f[0]} ${esc(f[1])}</option>`).join("");$("xf").innerHTML=o;$("xt").innerHTML=o;$("xt").selectedIndex=3}
+function addX(){const a=parseFloat($("xa").value),f=$("xf").value,t=$("xt").value;
+if(!a||a<=0){$("xm").textContent="ใส่จำนวนเงินก่อน";return}if(f===t){$("xm").textContent="ต้องเลือกคนละประเภท";return}
+xfers.push({from:f,to:t,a,note:$("xn").value.trim()});$("xa").value="";$("xn").value="";$("xm").textContent="เพิ่มแล้ว";upd()}
+function delX(i){xfers.splice(i,1);upd()}
+function renderX(){$("xl").innerHTML=xfers.map((x,i)=>`<div class="row"><span>${x.from} → ${x.to} ${esc(x.note||"")}</span><span>${fmt(x.a)} <button class="x" onclick="delX(${i})">✕</button></span></div>`).join("")||'<div class="sm">ยังไม่มีรายการโอนเดือนนี้</div>'}
 function setD(i,t){t=t.trim();let dy="",m=$("pm").value,x;
 if((x=t.match(/^(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.]\d{2,4})?$/))){dy=String(+x[1]);m=MO[MA[+x[2]]]||m}
 else if((x=t.match(/^(\d{1,2})\s*([\u0E00-\u0E7F.]*)$/))){dy=String(+x[1]);const k=x[2].replace(/\./g,"");if(MO[k])m=MO[k]}
@@ -354,7 +410,7 @@ const fi=x.findIndex(s=>/^F40[1-5]$/.test(s));if(fi>=0){for(let i=x.length-1;i>f
 const ci=x.findIndex(s=>/^[45]\d\d$/.test(s));if(ci<0)return;
 for(let i=x.length-1;i>ci;i--){if(/^฿?-?[\d,]+(\.\d+)?$/.test(x[i])){c[x[ci]]=parseFloat(x[i].replace(/[^\d.-]/g,""));break}}});
 if(!Object.keys(c).length){$("cn").textContent="ไม่พบรหัสบัญชีในข้อความที่วาง";return}
-const fe={};Object.keys(fn).forEach(f=>{fe[f]=(c[f]||0)-fn[f]});carry={c,start:st,end:en,fe};$("ci").value="";saveCarry();renderCarry();upd()}
+const fe={};Object.keys(fn).forEach(f=>{fe[f]=(c[f]||0)-fn[f]});carry={c,start:st,end:en,fe,fb:Object.assign({},fn),xf:{}};$("ci").value="";saveCarry();renderCarry();upd()}
 async function saveCarry(){try{await ST.put("carry",{name:"__carry__",at:Date.now(),carry})}catch(e){}}
 async function loadCarry(){try{const L=await ST.list();const x=L.find(s=>s.id==="carry");if(x&&x.carry)carry=x.carry;const y=L.find(s=>s.id==="fundmap");if(y&&y.fm)FM=y.fm}catch(e){}renderFM();renderCarry();upd()}
 function renderCarry(){const C=carry.c,k=Object.keys(C);
@@ -372,13 +428,13 @@ if(!nm)return;
 const st=ds[0]?ds[0].d:nm,en=ds.length?ds[ds.length-1].d+(y?" "+y:""):nm;
 if(!confirm("ปิดเดือน "+nm+" แล้วเริ่มเดือนใหม่?\n(ระบบจะบันทึกรายการเดือนนี้ไว้ให้ก่อน และเก็บยอดไว้เป็นยอดสะสม)"))return;
 const L0=await ST.list().catch(()=>[]);const ds0=L0.find(s=>isClosed(s)&&s.name==="เดือน "+nm);
-if(ds0){if(!confirm("เดือน "+nm+" ปิดไปแล้ว\nกด OK = แทนที่ (หักยอดเดิมของเดือนนั้นออกก่อน แล้วปิดใหม่)\nกด Cancel = ยกเลิก"))return;addDelta(ds0.delta||calcDelta(ds0.rows||[]),-1);try{await ST.del(ds0.id)}catch(e){}}
-const dl=calcDelta(rows);
-try{await ST.save({name:"เดือน "+nm,at:Date.now(),op:$("op").value,ac:$("ac").value,rows,closed:true,delta:dl,period:[st,en]})}catch(e){}
+if(ds0){if(!confirm("เดือน "+nm+" ปิดไปแล้ว\nกด OK = แทนที่ (หักยอดเดิมของเดือนนั้นออกก่อน แล้วปิดใหม่)\nกด Cancel = ยกเลิก"))return;addDelta(ds0.delta||calcDelta(ds0.rows||[],ds0.xfers),-1);try{await ST.del(ds0.id)}catch(e){}}
+const dl=calcDelta(rows,xfers);
+try{await ST.save({name:"เดือน "+nm,at:Date.now(),op:$("op").value,ac:$("ac").value,rows,xfers,closed:true,delta:dl,period:[st,en]})}catch(e){}
 addDelta(dl,1);
 
 carry.start=carry.start||st;carry.end=en;
-await saveCarry();rows=[];opens=[];hist=[];$("ac").value="";$("on").textContent="";render();renderCarry();showSets()}
+await saveCarry();xfers=[];rows=[];opens=[];hist=[];$("ac").value="";$("on").textContent="";render();renderCarry();showSets()}
 function days(){
 const C=carry.c,run={...C},op=parseFloat($("op").value)||0,g={},order=[];
 const q=x=>/[\t\n"]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;
