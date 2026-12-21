@@ -271,7 +271,7 @@ async put(id,o){await col.doc(id).set(o)},
 async del(id){await col.doc(id).delete()}}}}}}catch(e){}
 if(!ST){const g=gasCfg();if(g){ST=mkGAS(g);const t=document.getElementById("gs");if(t)t.textContent="เชื่อมต่อ Google Sheet แล้ว ✓"}}
 if(!ST)ST=Object.assign({note:"เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น (ถ้าล้างประวัติจะหาย)"},LS);
-$("vs").textContent=ST.note;showSets();loadCarry()}
+$("vs").textContent=ST.note;await loadCarry();showSets()}
 async function saveSet(){
 if(!rows.length){$("vm").textContent="ยังไม่มีข้อมูลให้บันทึก";return}
 const n=$("sn").value.trim()||("ชุด "+new Date().toLocaleDateString("th-TH"));
